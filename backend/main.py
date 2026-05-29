@@ -5,6 +5,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 import uvicorn
+from src.database.db_manager import init_db, engine
+from src.database.models import Track
+from src.api.routes import library
 
 # Create FastAPI application
 app = FastAPI(
@@ -14,6 +17,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+app.include_router(library.router)  # Include library routes
 
 # Configure CORS
 app.add_middleware(
@@ -40,9 +44,17 @@ async def root():
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
+    # Check database connection
+    try:
+        connection = engine.connect()
+        connection.close()
+        db_status = "connected"
+    except Exception as e:
+        db_status = f"error: {str(e)}"
+    
     return {
         "status": "healthy",
-        "database": "not_connected",
+        "database": db_status,
         "apis": {
             "spotify": "configured" if settings.spotify_client_id else "not_configured",
             "groq": "configured" if settings.groq_api_key else "not_configured",
@@ -51,13 +63,19 @@ async def health_check():
     }
 
 
+
 @app.on_event("startup")
 async def startup_event():
     """Runs when the server starts."""
     print("🎵 Sonic Curator API starting up...")
     print(f"📊 Database: {settings.database_url}")
     print(f"🔧 Debug mode: {settings.debug}")
-    print(f"🌐 Server: http://{settings.host}:{settings.port}")
+    print(f"🌎 Server: http://{settings.host}:{settings.port}")
+    
+    # Initialize database
+    print("🗄️  Initializing database...")
+    init_db()
+
 
 
 if __name__ == "__main__":
